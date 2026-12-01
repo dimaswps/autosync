@@ -22,10 +22,17 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// Same encoding Premiere uses in its own FCP XML: spaces, ":" and
+// non-ASCII are percent-encoded, while & [ ] ( ) ' ! etc. stay as they are
+// (the XML escaping turns & into &amp;). Writing "&" as %26 makes Premiere's
+// import produce a broken project ("The project appears to be damaged").
+const KEEP_CHARS = { '%26': '&', '%5B': '[', '%5D': ']', '%27': "'", '%28': '(', '%29': ')', '%21': '!', '%2C': ',', '%3B': ';', '%3D': '=', '%2B': '+', '%40': '@', '%24': '$', '%7E': '~' };
 function pathUrl(p) {
   let norm = p.replace(/\\/g, '/');
   if (!norm.startsWith('/')) norm = '/' + norm; // Windows drive paths: /C:/...
-  return 'file://localhost' + norm.split('/').map((seg) => encodeURIComponent(seg).replace(/%3A/gi, '%3a')).join('/');
+  return 'file://localhost' + norm.split('/').map((seg) => encodeURIComponent(seg)
+    .replace(/%(26|5B|5D|27|28|29|21|2C|3B|3D|2B|40|24|7E)/gi, (m) => KEEP_CHARS[m.toUpperCase()])
+    .replace(/%3A/gi, '%3a')).join('/');
 }
 
 const rateXml = (r) => `<rate><timebase>${r.timebase}</timebase><ntsc>${r.ntsc ? 'TRUE' : 'FALSE'}</ntsc></rate>`;

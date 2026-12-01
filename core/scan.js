@@ -90,6 +90,16 @@ function scanFolder(root) {
 
   const addSource = (label, folder, found, forceKind) => {
     if (!found.video.length && !found.audio.length) return;
+    // Field recorders write WAV/BWF/AIFF/FLAC. Compressed audio (mp3, m4a)
+    // next to camera clips is edit material (SFX, music), not a recording,
+    // so it never outvotes the video or becomes a recorder source.
+    if (found.video.length && forceKind !== 'ignore') {
+      const compressed = found.audio.filter((f) => /\.(mp3|m4a|aac)$/i.test(f));
+      if (compressed.length) {
+        found = { video: found.video, audio: found.audio.filter((f) => !compressed.includes(f)) };
+        notes.push(`${label}: ${compressed.length} file mp3/m4a (SFX/musik) diabaikan.`);
+      }
+    }
     if (forceKind === 'ignore') {
       const files = found.video.concat(found.audio).sort(natural);
       sources.push({ key: slug(label, used), label, kind: 'ignore', files, ignored: [], folder });
