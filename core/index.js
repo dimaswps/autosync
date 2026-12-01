@@ -219,7 +219,7 @@ async function runSync(input, onProgress) {
   for (const s of segments) for (const it of s.items) it.pieces = piecesFor(it, seqFps);
 
   const seq = Object.assign({
-    name: 'AutoSync',
+    name: 'SYNC',
     fps: seqFps,
     width: masterFile ? masterFile.info.width : 1920,
     height: masterFile ? masterFile.info.height : 1080,

@@ -9,7 +9,12 @@ const path = require('path');
 
 const VIDEO_EXT = new Set(['mov', 'mp4', 'mxf', 'mts', 'm2ts', 'm4v', 'avi', 'mkv', 'braw', 'r3d', 'crm', 'insv']);
 const AUDIO_EXT = new Set(['wav', 'bwf', 'aif', 'aiff', 'mp3', 'm4a', 'flac']);
-const SKIP_DIR = /^(\.|_)|^(proxy|proxies|thumbnail|thumbnails|thmbnl|sub|cache|cacheclip|\$recycle\.bin|system volume information)$/i;
+const SKIP_DIR = /^(\.|_)|^(proxy|proxies|thumbnail|thumbnails|thmbnl|sub|cache|cacheclip|\$recycle\.bin|system volume information|autosync|media cache files?|adobe premiere pro (auto-save|video previews|audio previews)|.*\.prv|cachefiles)$/i;
+
+// Folders that hold edit material rather than shoot footage: music, sound
+// effects, graphics, stills, exports. They are listed but set to "Abaikan",
+// so the editor sees them and can switch one back on if the guess is wrong.
+const ASSET_DIR = /^(assets?|aset|grab ?stills?|stills?|screenshots?|ss|foto|photos?|images?|gambar|exports?|render(s|an)?|outputs?|final|music|musik|lagu|bgm|backsound|sfx|sound ?(fx|effects?)|graphics?|grafis|gfx|motion|mogrt|templates?|fonts?|luts?|project ?files?|projects?|prproj|backups?|referen[cs]es?|referensi|ref|thumbnail ?yt|logo|overlay|b ?roll stock|stock)$/i;
 const SKIP_FILE = /^\._|\.(lrf|thm|xml|bim|cpi|ppn|xmp|srt|txt|jpg|jpeg|png|lrv|sav|dat)$/i;
 
 const AUDIO_NAME = /audio|sound|suara|recorder|rekam|zoom|tascam|sound ?devices|lav|mic|wireless|dji|rode|\bf[368]\b|\bh[456]n?\b|mixpre/i;
@@ -51,7 +56,8 @@ function walk(dir, depth, out) {
   for (const ent of entries) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) {
-      if (!SKIP_DIR.test(ent.name)) walk(full, depth + 1, out);
+      // Asset folders inside a device folder (CAM A/GRABSTILL) are skipped.
+      if (!SKIP_DIR.test(ent.name) && !ASSET_DIR.test(ent.name) && !/grab/i.test(ent.name)) walk(full, depth + 1, out);
     } else if (ent.isFile() && !SKIP_FILE.test(ent.name)) {
       const ext = extOf(ent.name);
       if (VIDEO_EXT.has(ext)) out.video.push(full);
@@ -82,10 +88,25 @@ function scanFolder(root) {
     .filter((e) => e.isDirectory() && !SKIP_DIR.test(e.name))
     .sort((a, b) => natural(a.name, b.name));
 
-  const addSource = (label, folder, found) => {
+  const addSource = (label, folder, found, forceKind) => {
     if (!found.video.length && !found.audio.length) return;
-    // A folder is a camera when most of its media is video. Stray audio in a
-    // camera folder (or video in a recorder folder) is listed as ignored.
+    if (forceKind === 'ignore') {
+      const files = found.video.concat(found.audio).sort(natural);
+      sources.push({ key: slug(label, used), label, kind: 'ignore', files, ignored: [], folder });
+      notes.push(`${label}: terlihat seperti folder aset, jadi diabaikan. Ubah kalau ini footage.`);
+      return;
+    }
+    // A folder with real amounts of both (a camera that also writes WAVs,
+    // a recorder dropped next to the clips) becomes two sources, so nothing
+    // is lost and no audio file is treated as a camera clip.
+    if (found.video.length >= 2 && found.audio.length >= 2) {
+      sources.push({ key: slug(label, used), label, kind: 'camera', files: found.video.sort(natural), ignored: [], folder });
+      sources.push({ key: slug(label + ' audio', used), label: `${label} (audio)`, kind: 'audio', files: found.audio.sort(natural), ignored: [], folder });
+      notes.push(`${label} berisi video dan audio, jadi dipisah: kamera + "${label} (audio)".`);
+      return;
+    }
+    // Otherwise the majority decides; a stray file of the other kind is
+    // listed as ignored.
     const isCamera = found.video.length >= found.audio.length && !(AUDIO_NAME.test(label) && found.audio.length);
     const files = (isCamera ? found.video : found.audio).sort(natural);
     const ignored = (isCamera ? found.audio : found.video).sort(natural);
@@ -100,6 +121,13 @@ function scanFolder(root) {
   // device. A lone named subfolder is looked through without renaming the
   // source, so "DJI/SALMAN/DJI_Audio_001" stays "DJI" for a single talent.
   const collect = (dir, label, depth) => {
+    const base = path.basename(dir);
+    if (ASSET_DIR.test(base) || /grab/i.test(base)) {
+      const found = { video: [], audio: [] };
+      walk(dir, 0, found);
+      addSource(label, dir, found, 'ignore');
+      return;
+    }
     const children = listDirs(dir).map((name) => {
       const found = { video: [], audio: [] };
       walk(path.join(dir, name), 1, found);
@@ -142,7 +170,7 @@ function scanFolder(root) {
   const master = named || cams[0] || null;
   if (master && !named) notes.push(`Kamera master ditebak: ${master.label}. Ganti kalau salah.`);
   // Master first, then the other cameras, then recorders, each in folder order.
-  const rank = (s) => (s === master ? 0 : s.kind === 'camera' ? 1 : 2);
+  const rank = (s) => (s === master ? 0 : s.kind === 'camera' ? 1 : s.kind === 'audio' ? 2 : 3);
   sources.sort((a, b) => rank(a) - rank(b));
 
   return { sources, master: master ? master.key : null, notes };

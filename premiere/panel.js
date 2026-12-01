@@ -73,6 +73,8 @@
   function loadSettings() {
     try {
       var saved = JSON.parse(localStorage.getItem('autosync.settings') || '{}');
+      // The old default sequence name is replaced by the new one.
+      if (saved.seqName === 'AutoSync') delete saved.seqName;
       SETTINGS.forEach(function (id) {
         if (!(id in saved)) return;
         var el = $(id);
@@ -286,7 +288,7 @@
 
     saveSettings();
     var fs = nodeRequire('fs'), path = nodeRequire('path'), os = nodeRequire('os');
-    var seqName = $('seqName').value.trim() || 'AutoSync';
+    var seqName = $('seqName').value.trim() || 'SYNC';
     var ffDir = $('ffmpegDir').value.trim();
 
     running = true;

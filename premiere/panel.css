@@ -299,3 +299,5 @@ main { flex: 1; }
 .toast.bad { color: var(--bad); border-color: var(--bad); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .icon-btn.checking svg, .toast { animation: none; } }
+
+.credit { margin: -2px 0 0; text-align: center; font-size: 11px; color: var(--muted); letter-spacing: 0.2px; }
