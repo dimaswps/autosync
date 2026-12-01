@@ -64,7 +64,8 @@ function get(url, onData, redirects) {
 async function checkForUpdate(extRoot, opts) {
   const base = (opts && opts.base) || UPDATE_BASE;
   const current = (opts && opts.current) || readInstalledVersion(extRoot) || '0.0.0';
-  // Query string avoids a stale copy from GitHub's CDN.
+  // raw.githubusercontent.com caches files for up to 5 minutes (the query
+  // string does not bypass it), so a new release can take that long to show.
   const latest = JSON.parse((await get(`${base}/latest.json?t=${Date.now()}`)).toString('utf8'));
   if (!latest.version || !latest.file || !latest.sha256) throw new Error('Info update tidak lengkap.');
   return { available: compareVersions(latest.version, current) > 0, current, latest };
