@@ -1,12 +1,10 @@
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "date": "2026-12-01",
-  "file": "AutoSync-0.3.4.zip",
-  "sha256": "812da4f9c76539c6d22bdcce7097ca9bcf97c71206fe02980901fe9a13a770ce",
+  "file": "AutoSync-0.3.5.zip",
+  "sha256": "e4030d7d3048794222bdc205f028bc1294642b2cf799f0c0d54eca70f9ca849b",
   "notes": [
-    "Sequence baru sekarang bernama SYNC",
-    "Folder yang berisi video dan audio dipisah otomatis jadi kamera + recorder",
-    "Folder aset (ASSET, GRABSTILL, EXPORT, MUSIC, SFX, dll.) diabaikan otomatis",
-    "Tulisan cr Penyunting Gambar di bawah panel"
+    "Perbaikan: folder dengan tanda & (misalnya [AGY & PLC]) tidak lagi membuat impor gagal",
+    "SFX/musik mp3 di folder kamera diabaikan, kamera tidak lagi salah dikenali sebagai recorder"
   ]
 }
