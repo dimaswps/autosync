@@ -1,6 +1,6 @@
 {
   "name": "autosync",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Sync otomatis multicam untuk Premiere Pro dan DaVinci Resolve",
   "main": "core/index.js",
