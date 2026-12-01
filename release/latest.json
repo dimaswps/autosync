@@ -1,10 +1,9 @@
 {
-  "version": "0.3.1",
+  "version": "0.3.2",
   "date": "2026-12-01",
-  "file": "AutoSync-0.3.1.zip",
-  "sha256": "e34c06c7ea7fbd08a1dcb27c6645ee755f58bee6548acf4c2aa4f80934787980",
+  "file": "AutoSync-0.3.2.zip",
+  "sha256": "a532b8d6221afeb06515c21e9d4902411a14c5223a84b8f8f30a8ad6bf61eb2c",
   "notes": [
-    "Folder footage tidak pernah ditulisi: XML cadangan sekarang ke Documents/AutoSync",
-    "Pengaman tambahan: updater hanya mengganti file di folder panel AutoSync"
+    "Perbaikan: track audio (kamera, recorder, lav) sekarang ikut masuk ke timeline Premiere"
   ]
 }
