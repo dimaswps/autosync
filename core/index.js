@@ -35,7 +35,10 @@ function piecesFor(item, fps) {
   const span = item.out - item.in;
   const tm = item.timing;
   const dev = (t) => (tm ? tm.a + tm.b * t : 0);
-  const n = tm ? Math.min(400, Math.max(1, Math.ceil(Math.abs(tm.b) * span / (0.5 / fps)))) : 1;
+  // Cut only when drift is big enough to see: each piece may be off by up to
+  // one frame at its ends (aligned at its middle). Under two frames of total
+  // drift the clip stays whole.
+  const n = tm ? Math.min(400, Math.max(1, Math.ceil(Math.abs(tm.b) * span / (2 / fps)))) : 1;
   const len = span / n;
   const pieces = [];
   for (let j = 0; j < n; j++) {

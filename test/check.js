@@ -80,7 +80,9 @@ function inputFlat() {
       const te = last.in + last.duration;
       const gotEnd = (last.start - s.start) + last.duration;
       const wantEnd = (x.t.world_start - ref.t.world_start) + te * (1 + ppm * 1e-6) + ref.it.offset;
-      if (Math.abs(gotEnd - wantEnd) > halfFrame) fail(`${s.name} ${x.f.name} ujungnya meleset ${((gotEnd - wantEnd) * 1000).toFixed(1)} ms`);
+      // Drift pieces are aligned at their middle, so an end may be off by up to
+      // one frame (clips are only cut when total drift exceeds two frames).
+      if (Math.abs(gotEnd - wantEnd) > 2 * halfFrame) fail(`${s.name} ${x.f.name} ujungnya meleset ${((gotEnd - wantEnd) * 1000).toFixed(1)} ms`);
     }
     const review = items.filter((x) => x.it.status !== 'ok').map((x) => x.f.name);
     console.log(`${s.name}: take ${[...takes]} · ${items.length} klip · error maks ${(worst * 1000).toFixed(1)} ms` + (review.length ? ` · perlu dicek: ${review.join(', ')}` : ''));

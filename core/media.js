@@ -74,9 +74,10 @@ function rotationOf(v, file) {
     for (const side of [`${stem}M01.XML`, `${stem}M01.xml`, `${stem}.XML`, `${stem}.xml`]) {
       try {
         const xml = fs.readFileSync(path.join(dir, side), 'utf8');
-        const m = xml.match(/(?:rotat\w*|orientation)[^0-9]{0,40}(-?(?:90|180|270))\b/i);
+        // Only an explicit angle counts. Words like "Vertical" appear in
+        // ordinary resolution fields (Sony: numOfVerticalLine="2160").
+        const m = xml.match(/\brotat(?:e|ion)\b\s*(?:=|:)?\s*"?\s*(-?(?:90|180|270))\b/i);
         if (m) { deg = Number(m[1]); break; }
-        if (/vertical|portrait/i.test(xml) && /(?:VideoLayout|Orientation|Rotation)[^>]*(?:vertical|portrait)/i.test(xml)) { deg = 90; break; }
       } catch (e) { /* no sidecar */ }
     }
   }
