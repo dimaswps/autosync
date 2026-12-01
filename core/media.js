@@ -60,6 +60,30 @@ function parseRate(str) {
   return n / d;
 }
 
+// Rotation (0/90/180/270) a player should apply: from the display matrix
+// (phones, most cameras) or the old "rotate" tag. Sony cameras also write
+// it in the clip's XML sidecar (C0001M01.XML), which is checked as well.
+function rotationOf(v, file) {
+  let deg = null;
+  for (const sd of (v && v.side_data_list) || []) {
+    if (sd.rotation != null) deg = Number(sd.rotation);
+  }
+  if (deg == null && v && v.tags && v.tags.rotate != null) deg = Number(v.tags.rotate);
+  if (deg == null) {
+    const dir = path.dirname(file), stem = path.basename(file, path.extname(file));
+    for (const side of [`${stem}M01.XML`, `${stem}M01.xml`, `${stem}.XML`, `${stem}.xml`]) {
+      try {
+        const xml = fs.readFileSync(path.join(dir, side), 'utf8');
+        const m = xml.match(/(?:rotat\w*|orientation)[^0-9]{0,40}(-?(?:90|180|270))\b/i);
+        if (m) { deg = Number(m[1]); break; }
+        if (/vertical|portrait/i.test(xml) && /(?:VideoLayout|Orientation|Rotation)[^>]*(?:vertical|portrait)/i.test(xml)) { deg = 90; break; }
+      } catch (e) { /* no sidecar */ }
+    }
+  }
+  if (!Number.isFinite(deg)) return 0;
+  return ((Math.round(deg / 90) * 90) % 360 + 360) % 360;
+}
+
 async function probe(tools, file) {
   const json = JSON.parse(await run(tools.ffprobe, [
     '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file,
@@ -80,6 +104,7 @@ async function probe(tools, file) {
     fps: v ? (parseRate(v.r_frame_rate) || parseRate(v.avg_frame_rate)) : null,
     width: v ? v.width : null,
     height: v ? v.height : null,
+    rotation: v ? rotationOf(v, file) : 0,
     // Total channels over all audio streams. Pro cameras often record each
     // input as its own mono stream (Sony: 4 streams of 1 channel).
     channels: audio.reduce((n, s) => n + (s.channels || 0), 0),

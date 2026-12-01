@@ -50,6 +50,13 @@
 
     <section id="settings" class="card settings" hidden>
       <label>Nama sequence <input id="seqName" type="text" value="SYNC"></label>
+      <label>Orientasi sequence
+        <select id="orientation">
+          <option value="auto">Otomatis (ikut kamera master)</option>
+          <option value="landscape">Landscape (16:9)</option>
+          <option value="portrait">Vertikal (9:16)</option>
+        </select>
+      </label>
       <label>Jeda antar segmen (detik) <input id="gapSec" type="number" min="0" step="1" value="3"></label>
       <label class="check"><input id="stereoTracks" type="checkbox" checked> Audio stereo di satu track</label>
       <label class="check"><input id="showScores" type="checkbox"> Tampilkan skor kecocokan di hasil</label>

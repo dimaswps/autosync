@@ -218,13 +218,17 @@ async function runSync(input, onProgress) {
   }
   for (const s of segments) for (const it of s.items) it.pieces = piecesFor(it, seqFps);
 
-  const seq = Object.assign({
-    name: 'SYNC',
-    fps: seqFps,
-    width: masterFile ? masterFile.info.width : 1920,
-    height: masterFile ? masterFile.info.height : 1080,
-    sampleRate: 48000,
-  }, input.sequence || {});
+  // Frame size follows the master camera as it is meant to be seen: a clip
+  // shot vertically is stored landscape with a 90/270 rotation flag, and
+  // Premiere shows it upright, so the sequence must be portrait too.
+  // sequence.orientation 'portrait' / 'landscape' overrides the detection.
+  let width = masterFile ? masterFile.info.width : 1920;
+  let height = masterFile ? masterFile.info.height : 1080;
+  if (masterFile && (masterFile.info.rotation === 90 || masterFile.info.rotation === 270)) [width, height] = [height, width];
+  const orient = (input.sequence && input.sequence.orientation) || 'auto';
+  if ((orient === 'portrait' && width > height) || (orient === 'landscape' && height > width)) [width, height] = [height, width];
+  const seq = Object.assign({ name: 'SYNC', fps: seqFps, sampleRate: 48000 }, input.sequence || {}, { width, height });
+  delete seq.orientation;
 
   return {
     sequence: seq,

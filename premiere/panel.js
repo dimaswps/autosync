@@ -68,7 +68,7 @@
 
   // --- Settings -----------------------------------------------------------
 
-  var SETTINGS = ['seqName', 'gapSec', 'stereoTracks', 'showScores', 'ffmpegDir'];
+  var SETTINGS = ['seqName', 'orientation', 'gapSec', 'stereoTracks', 'showScores', 'ffmpegDir'];
   var lastPlan = null, lastImport = '';
   function loadSettings() {
     try {
@@ -305,7 +305,7 @@
       // not installed system-wide.
       toolDirs: (ffDir ? [ffDir] : []).concat(hasCep ? [nodeRequire('path').join(extensionRoot(), 'bin')] : []),
       options: { gapSec: Number($('gapSec').value) || 0 },
-      sequence: { name: seqName },
+      sequence: { name: seqName, orientation: $('orientation').value },
     }, function (ev) { setProgress(ev.stage, ev.message, ev.progress); })
       .then(function (plan) {
         var xml = engine.buildFcp7Xml(plan, { stereoTracks: $('stereoTracks').checked });
