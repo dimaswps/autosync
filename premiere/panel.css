@@ -275,3 +275,27 @@ main { flex: 1; }
 .version-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
 .version-row span { color: var(--muted); font-size: 12px; }
 .hint { margin: 0; color: var(--muted); font-size: 12px; }
+
+/* Update button + toast */
+.top-actions { gap: 6px; }
+.icon-btn { position: relative; }
+.icon-btn.checking svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dot-badge {
+  position: absolute; top: 3px; right: 3px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--surface);
+}
+.toast {
+  position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 10;
+  max-width: calc(100% - 28px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  padding: 7px 14px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 600; color: var(--text);
+  animation: toast-in 0.18s ease-out;
+}
+.toast.ok::before { content: "✓ "; color: var(--ok); }
+.toast.bad { color: var(--bad); border-color: var(--bad); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.checking svg, .toast { animation: none; } }

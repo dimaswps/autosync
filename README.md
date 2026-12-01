@@ -70,14 +70,17 @@ Syarat lain: **Premiere Pro 2022 atau lebih baru**, dan setiap kamera merekam au
 
 ### Update
 
-Cukup install sekali. Setiap kali panel dibuka, AutoSync mengecek versi terbaru di GitHub (`dimaswps/autosync`). Kalau ada, muncul banner **"Versi x.y.z tersedia"** berisi catatan perubahan dan tombol **Update sekarang**.
+Cukup install sekali. Untuk update, klik **tombol Update** (ikon putar) di pojok kanan atas panel:
 
-Saat tombol itu diklik, panel:
-1. mengunduh ZIP rilis;
-2. mencocokkan checksum SHA-256-nya;
-3. mengganti file-nya sendiri, lalu memuat ulang diri.
+- **Sudah versi terbaru:** muncul notifikasi singkat "Sudah versi terbaru", lalu panel tetap jalan seperti biasa.
+- **Ada versi baru:** muncul kartu berisi catatan perubahan dan tombol **Update sekarang**. Saat diklik, panel:
+  1. mengunduh ZIP rilis dari GitHub (`dimaswps/autosync`);
+  2. mencocokkan checksum SHA-256-nya;
+  3. mengganti file-nya sendiri, lalu memuat ulang diri.
 
-Kalau ada yang gagal, versi lama dipulihkan. ffmpeg di folder `bin` tidak disentuh. Premiere hanya perlu di-restart kalau manifest panel berubah, dan panel akan memberi tahu kalau itu terjadi. Cek manual: **Pengaturan → Cek update**.
+  Kalau ada yang gagal, versi lama dipulihkan. ffmpeg di folder `bin` tidak disentuh.
+
+Saat panel dibuka, AutoSync juga mengecek diam-diam. Kalau ada versi baru, hanya muncul **titik kecil** di tombol Update, tanpa pop-up. Premiere hanya perlu di-restart kalau manifest panel berubah, dan panel akan memberi tahu kalau itu terjadi.
 
 ### Merilis versi baru (untuk pengembang)
 

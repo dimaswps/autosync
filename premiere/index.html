@@ -19,6 +19,10 @@
         </div>
       </div>
       <div class="top-actions">
+        <button id="updateBtn" class="icon-btn" type="button" aria-label="Cek update" title="Cek update">
+          <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="updateDot" class="dot-badge" hidden></span>
+        </button>
         <button id="toggleSettings" class="icon-btn" type="button" aria-label="Pengaturan" aria-expanded="false" aria-controls="settings">
           <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.8 7.8 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.8 7.8 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.8 7.8 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.8 7.8 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
         </button>
@@ -28,6 +32,8 @@
         </button>
       </div>
     </header>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <section id="updateBanner" class="card update" hidden>
       <div class="update-head">
@@ -49,10 +55,8 @@
       <label class="check"><input id="showScores" type="checkbox"> Tampilkan skor kecocokan di hasil</label>
       <label>Folder ffmpeg (kosongkan untuk otomatis) <input id="ffmpegDir" type="text" placeholder="/opt/homebrew/bin"></label>
       <div class="version-row">
-        <span>Versi <strong id="settingsVersion">0.3.0</strong></span>
-        <button id="checkUpdate" class="chip" type="button">Cek update</button>
+        <span>Versi terpasang <strong id="settingsVersion">0.3.0</strong></span>
       </div>
-      <p id="checkResult" class="hint" hidden></p>
     </section>
 
     <div class="tabs" role="tablist">

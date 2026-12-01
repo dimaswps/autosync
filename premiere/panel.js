@@ -410,7 +410,15 @@
     if (v) { $('appVersion').textContent = v; $('settingsVersion').textContent = v; }
   }
 
-  function showCheck(msg) { $('checkResult').textContent = msg; $('checkResult').hidden = false; }
+  var toastTimer = null;
+  function toast(msg, kind) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 3500);
+  }
 
   function updateStatus(msg, bad) {
     var el = $('updateStatus');
@@ -426,22 +434,30 @@
     $('updateStatus').hidden = true;
     $('updateActions').hidden = false;
     $('updateNow').disabled = false;
+    $('updateLater').disabled = false;
     $('updateBanner').hidden = false;
   }
 
-  function checkUpdates(manual) {
+  // silent: the check when the panel opens. It never interrupts; a newer
+  // version only lights a dot on the Update button.
+  function checkUpdates(silent) {
     var engine = loadEngine();
-    if (!engine || !hasCep) { if (manual) showCheck('Cek update hanya bisa dari dalam Premiere.'); return; }
-    if (manual) showCheck('Mengecek update…');
+    if (!engine || !hasCep) { if (!silent) toast('Cek update hanya bisa dari dalam Premiere.', 'bad'); return; }
+    var btn = $('updateBtn');
+    if (!silent) btn.classList.add('checking');
     engine.checkForUpdate(extensionRoot()).then(function (res) {
+      btn.classList.remove('checking');
       if (res.available) {
-        showUpdate(res.latest);
-        if (manual) showCheck('Versi ' + res.latest.version + ' tersedia, lihat di atas.');
-      } else if (manual) {
-        showCheck('Sudah versi terbaru (' + res.current + ').');
+        pendingUpdate = res.latest;
+        $('updateDot').hidden = false;
+        btn.title = 'Versi ' + res.latest.version + ' tersedia';
+        if (!silent) showUpdate(res.latest);
+      } else if (!silent) {
+        toast('Sudah versi terbaru (v' + res.current + ')', 'ok');
       }
     }).catch(function (e) {
-      if (manual) showCheck('Gagal mengecek update: ' + e.message);
+      btn.classList.remove('checking');
+      if (!silent) toast('Gagal cek update. Cek koneksi internet.', 'bad');
     });
   }
 
@@ -475,7 +491,12 @@
 
   $('updateNow').addEventListener('click', installUpdate);
   $('updateLater').addEventListener('click', function () { $('updateBanner').hidden = true; });
-  $('checkUpdate').addEventListener('click', function () { checkUpdates(true); });
+  $('updateBtn').addEventListener('click', function () {
+    if (updating || this.classList.contains('checking')) return;
+    // A version found by the silent check opens straight away; otherwise ask GitHub now.
+    if (pendingUpdate && $('updateBanner').hidden) showUpdate(pendingUpdate);
+    else checkUpdates(false);
+  });
 
   $('run').addEventListener('click', run);
   $('tabSources').addEventListener('click', function () { setTab('sources'); });
@@ -499,7 +520,7 @@
   loadSettings();
   renderSources();
   showVersion();
-  if (hasCep) setTimeout(function () { checkUpdates(false); }, 1500);
+  if (hasCep) setTimeout(function () { checkUpdates(true); }, 1500);
   if (!hasCep) {
     showError('Mode pratinjau: buka panel ini dari Premiere (Window → Extensions → AutoSync).');
     // Lets the browser preview show sample data.
@@ -511,6 +532,8 @@
       },
       result: renderResult,
       update: showUpdate,
+      dot: function () { $('updateDot').hidden = false; },
+      toast: toast,
     };
   }
 })();
