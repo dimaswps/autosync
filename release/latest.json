@@ -1,0 +1,11 @@
+{
+  "version": "0.3.0",
+  "date": "2026-12-01",
+  "file": "AutoSync-0.3.0.zip",
+  "sha256": "f8dc126ba8fbe2801f0ce9572c71d07630420fc3caf8f84353cec13d1bd0bcbe",
+  "notes": [
+    "Rilis pertama AutoSync di GitHub",
+    "Pilih satu folder footage, kamera dan recorder dikenali otomatis",
+    "Tombol Update di panel untuk update tanpa install ulang"
+  ]
+}
