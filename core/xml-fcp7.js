@@ -93,9 +93,16 @@ function buildFcp7Xml(plan, options) {
     const members = files.filter((f) => f.device === device && (f.lane || '') === lane && usedFiles.has(f));
     const ch = Math.max(0, ...members.map((f) => f.channels || 0));
     if (!ch) return;
+    // Premiere (like FCP7) keeps a stereo clip as a pair of tracks, one per
+    // channel, marked as the two "exploded" halves of one stereo track.
+    // Writing stereo any other way makes Premiere drop the audio on import.
     const tracks = [];
-    if (o.stereoTracks && ch === 2) tracks.push({ type: 'Stereo', channels: [1, 2], clips: [] });
-    else for (let c = 1; c <= ch; c++) tracks.push({ type: 'Mono', channels: [c], clips: [] });
+    if (o.stereoTracks && ch === 2) {
+      tracks.push({ type: 'Stereo', channels: [1], exploded: 0, total: 2, out: 1, clips: [] });
+      tracks.push({ type: 'Stereo', channels: [2], exploded: 1, total: 2, out: 2, clips: [] });
+    } else {
+      for (let c = 1; c <= ch; c++) tracks.push({ type: 'Mono', channels: [c], exploded: 0, total: 1, out: 1, clips: [] });
+    }
     audioGroups.push({ device, lane, tracks });
   };
   const lanesOf = (device) => {
@@ -113,10 +120,17 @@ function buildFcp7Xml(plan, options) {
 
   let clipSeq = 0;
   const fileIds = new Map();
+  // The first clip that uses a file carries its full definition; later ones
+  // refer to it by id.
+  const fileDefined = new Set();
+  const fileTag = (f) => {
+    if (fileDefined.has(f.path)) return `<file id="${fileIds.get(f.path)}"/>`;
+    fileDefined.add(f.path);
+    return fileXml(f);
+  };
   const fileXml = (f) => {
-    if (fileIds.has(f.path)) return `<file id="${fileIds.get(f.path)}"/>`;
-    const id = `file-${fileIds.size + 1}`;
-    fileIds.set(f.path, id);
+    if (!fileIds.has(f.path)) fileIds.set(f.path, `file-${fileIds.size + 1}`);
+    const id = fileIds.get(f.path);
     const fRate = f.hasVideo && f.fps ? rateOf(f.fps) : seqRate;
     const dur = Math.round(f.duration * fRate.exact);
     let mediaXml = '';
@@ -166,11 +180,13 @@ function buildFcp7Xml(plan, options) {
       : '';
     const enabled = c.kind === 'video' ? true : c.enabled;
     const durFrames = Math.floor(f.duration * seqRate.exact);
-    return `<clipitem id="${c.id}"><name>${esc(f.name)}</name><enabled>${enabled ? 'TRUE' : 'FALSE'}</enabled>` +
+    const chanType = c.kind === 'audio' ? ` premiereChannelType="${c.track.type === 'Stereo' ? 'stereo' : 'mono'}"` : '';
+    if (!fileIds.has(f.path)) fileIds.set(f.path, `file-${fileIds.size + 1}`);
+    return `<clipitem id="${c.id}"${chanType}><masterclipid>master${fileIds.get(f.path)}</masterclipid><name>${esc(f.name)}</name><enabled>${enabled ? 'TRUE' : 'FALSE'}</enabled>` +
       `<duration>${durFrames}</duration>${rateXml(seqRate)}` +
       `<start>${p.start}</start><end>${p.start + p.len}</end><in>${p.in}</in><out>${p.in + p.len}</out>` +
       (c.kind === 'video' ? '<alphatype>none</alphatype><pixelaspectratio>square</pixelaspectratio><anamorphic>FALSE</anamorphic>' : '') +
-      fileXml(f) +
+      fileTag(f) +
       (c.kind === 'audio' ? `<sourcetrack><mediatype>audio</mediatype><trackindex>${c.channel}</trackindex></sourcetrack>` : '') +
       links +
       (c.label ? `<labels><label2>${c.label}</label2></labels>` : '') +
@@ -181,12 +197,11 @@ function buildFcp7Xml(plan, options) {
   const fmt = `<samplecharacteristics>${rateXml(seqRate)}<width>${plan.sequence.width}</width><height>${plan.sequence.height}</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics>`;
 
   const vXml = videoTracks.map((t) => `<track>${t.clips.map(clipXml).join('')}<enabled>TRUE</enabled><locked>FALSE</locked></track>`).join('');
-  let outIdx = 0;
   const aXml = audioTracks.map((t) => {
-    const attr = ` premiereTrackType="${t.type}"`;
-    outIdx = (outIdx % 2) + 1;
-    return `<track${attr}>${t.clips.map(clipXml).join('')}<enabled>TRUE</enabled><locked>FALSE</locked><outputchannelindex>${t.type === 'Stereo' ? 1 : outIdx}</outputchannelindex></track>`;
+    const attr = ` currentExplodedTrackIndex="${t.exploded}" totalExplodedTrackCount="${t.total}" premiereTrackType="${t.type}"`;
+    return `<track${attr}>${t.clips.map(clipXml).join('')}<enabled>TRUE</enabled><locked>FALSE</locked><outputchannelindex>${t.out}</outputchannelindex></track>`;
   }).join('');
+  const outputs = '<outputs>' + [1, 2].map((i) => `<group><index>${i}</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>${i}</index></channel></group>`).join('') + '</outputs>';
 
   const markers = plan.segments.map((s) => {
     const names = s.items.map((it) => files[it.file].name);
@@ -200,7 +215,7 @@ function buildFcp7Xml(plan, options) {
     `<name>${esc(plan.sequence.name)}</name><duration>${total}</duration>${rateXml(seqRate)}` +
     `<timecode>${rateXml(seqRate)}<string>00:00:00${seqRate.ntsc ? ';' : ':'}00</string><frame>0</frame><displayformat>${tcFormat}</displayformat></timecode>` +
     `<media><video><format>${fmt}</format>${vXml}</video>` +
-    `<audio><numOutputChannels>2</numOutputChannels><format><samplecharacteristics><depth>16</depth><samplerate>${plan.sequence.sampleRate || 48000}</samplerate></samplecharacteristics></format>${aXml}</audio></media>` +
+    `<audio><numOutputChannels>2</numOutputChannels><format><samplecharacteristics><depth>16</depth><samplerate>${plan.sequence.sampleRate || 48000}</samplerate></samplecharacteristics></format>${outputs}${aXml}</audio></media>` +
     `${markers}</sequence></xmeml>\n`;
 }
 
