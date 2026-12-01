@@ -1,9 +1,12 @@
 {
-  "version": "0.3.2",
+  "version": "0.3.3",
   "date": "2026-12-01",
-  "file": "AutoSync-0.3.2.zip",
-  "sha256": "a532b8d6221afeb06515c21e9d4902411a14c5223a84b8f8f30a8ad6bf61eb2c",
+  "file": "AutoSync-0.3.3.zip",
+  "sha256": "66ba027d778c35158c3f0a8bd1b701e836fec25664b915ce4d4accf91c4e8b25",
   "notes": [
-    "Perbaikan: track audio (kamera, recorder, lav) sekarang ikut masuk ke timeline Premiere"
+    "Susunan audio seperti edit manual: audio kamera di atas (aktif), lalu Zoom, lalu DJI",
+    "Kamera Sony 4 channel: semua channel talent masuk, channel kosong dilewati",
+    "Klip tidak lagi terpotong-potong karena drift palsu",
+    "Folder DJI per talent dikenali sebagai sumber terpisah"
   ]
 }
