@@ -1,10 +1,10 @@
 {
-  "version": "0.3.6",
+  "version": "0.3.7",
   "date": "2026-12-01",
-  "file": "AutoSync-0.3.6.zip",
-  "sha256": "fdfee9d277165c856c8aff89878c87dfb4cfd40cd1247917fc3a797994035a61",
+  "file": "AutoSync-0.3.7.zip",
+  "sha256": "d1811462eced09329b69251d8126fb2e4ae3d4a0a75f86e6d558dc32b9c9fea9",
   "notes": [
-    "Footage vertikal sekarang menghasilkan sequence vertikal (9:16)",
-    "Pengaturan baru: Orientasi sequence (Otomatis / Landscape / Vertikal)"
+    "Perbaikan: footage Sony landscape tidak lagi dibuat sequence vertikal",
+    "Klip tidak dipotong untuk drift kecil (di bawah 2 frame)"
   ]
 }
