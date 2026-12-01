@@ -1,10 +1,10 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "date": "2026-12-01",
-  "file": "AutoSync-0.3.5.zip",
-  "sha256": "e4030d7d3048794222bdc205f028bc1294642b2cf799f0c0d54eca70f9ca849b",
+  "file": "AutoSync-0.3.6.zip",
+  "sha256": "fdfee9d277165c856c8aff89878c87dfb4cfd40cd1247917fc3a797994035a61",
   "notes": [
-    "Perbaikan: folder dengan tanda & (misalnya [AGY & PLC]) tidak lagi membuat impor gagal",
-    "SFX/musik mp3 di folder kamera diabaikan, kamera tidak lagi salah dikenali sebagai recorder"
+    "Footage vertikal sekarang menghasilkan sequence vertikal (9:16)",
+    "Pengaturan baru: Orientasi sequence (Otomatis / Landscape / Vertikal)"
   ]
 }
