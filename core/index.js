@@ -99,6 +99,26 @@ async function runSync(input, onProgress) {
     throw new Error(`${silent.map((f) => f.info.name).slice(0, 5).join(', ')} tidak punya audio. Semua file butuh audio untuk sync.`);
   }
   const groups = groupMultitrack(files);
+
+  // Cameras that record each input as its own stream (Sony: 4 mono
+  // streams) usually have some inputs unused. Listen to the first clips of
+  // each such camera and keep only channels with sound, so the timeline gets
+  // the talent mics and no silent tracks.
+  for (const src of sources) {
+    const own = files.filter((f) => f.device === src.key && f.info.streamChannels.length > 1);
+    if (!own.length) continue;
+    log('probe', `Memeriksa channel audio ${src.label}`, 1);
+    const live = new Set();
+    for (const f of own.slice(0, 2)) {
+      const peaks = await media.channelPeaks(tools, f.path, f.info.streamChannels, 300);
+      peaks.forEach((db, i) => { if (db != null && db > -60) live.add(i + 1); });
+    }
+    for (const f of own) {
+      const all = Array.from({ length: f.info.channels }, (_, i) => i + 1);
+      const keep = all.filter((c) => live.has(c));
+      f.info.activeChannels = keep.length ? keep : all;
+    }
+  }
   const reps = files.map((f, i) => i).filter((i) => files[i].sibling == null);
 
   // 2. Decode envelopes of the files that get matched. Lanes of a
@@ -108,9 +128,16 @@ async function runSync(input, onProgress) {
   for (const i of reps) {
     const f = files[i];
     log('decode', `Menganalisis audio ${f.info.name}`, doneDur / totalDur);
+    // Match on the first channel that has sound (its stream, for multi-stream files).
+    let stream = 0;
+    if (f.info.activeChannels && f.info.streamChannels.length > 1) {
+      let seen = 0;
+      const first = f.info.activeChannels[0];
+      stream = f.info.streamChannels.findIndex((n) => (seen += n) >= first);
+    }
     const env = await media.decodeEnvelope(tools, f.path, (p) => {
       log('decode', `Menganalisis audio ${f.info.name}`, (doneDur + p * f.info.duration) / totalDur);
-    }, f.info.duration);
+    }, f.info.duration, Math.max(0, stream));
     f.feature = prepareFeature(env);
     doneDur += f.info.duration;
     await tick();

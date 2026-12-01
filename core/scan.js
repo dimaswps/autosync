@@ -93,28 +93,36 @@ function scanFolder(root) {
     sources.push({ key: slug(label, used), label, kind: isCamera ? 'camera' : 'audio', files, ignored, folder });
   };
 
-  for (const ent of entries) {
-    const dir = path.join(root, ent.name);
-    // A folder like "Audio/" may hold several recorders ("Zoom F6",
-    // "DJI P7"). When all its subfolders carry such names, each one is its
-    // own device. Card, day or take folders ("PRIVATE", "Card 1",
-    // "251201_001") mean the folder is a single device.
+  // A folder holding several named folders ("AUDIO" with "CLIP ON" and
+  // "DJI"; "DJI" with one folder per talent) holds several devices: each
+  // named folder becomes its own source, at any depth. Card, day or take
+  // folders ("PRIVATE", "Card 1", "FOLDER01", "251201_001") belong to one
+  // device. A lone named subfolder is looked through without renaming the
+  // source, so "DJI/SALMAN/DJI_Audio_001" stays "DJI" for a single talent.
+  const collect = (dir, label, depth) => {
     const children = listDirs(dir).map((name) => {
       const found = { video: [], audio: [] };
       walk(path.join(dir, name), 1, found);
       return { name, found };
     }).filter((c) => c.found.video.length || c.found.audio.length);
-    if (children.length >= 2 && children.every((c) => !GENERIC_DIR.test(c.name))) {
-      for (const c of children) addSource(`${ent.name}/${c.name}`, path.join(dir, c.name), c.found);
-      const own = { video: [], audio: [] };
-      for (const f of listMedia(dir)) (VIDEO_EXT.has(extOf(f)) ? own.video : own.audio).push(f);
-      addSource(ent.name, dir, own);
-      continue;
+    const own = listMedia(dir);
+    const named = children.every((c) => !GENERIC_DIR.test(c.name));
+    if (depth < 6 && named && children.length >= 2) {
+      for (const c of children) collect(path.join(dir, c.name), `${label}/${c.name}`, depth + 1);
+      const loose = { video: [], audio: [] };
+      for (const f of own) (VIDEO_EXT.has(extOf(f)) ? loose.video : loose.audio).push(f);
+      addSource(label, dir, loose);
+      return;
+    }
+    if (depth < 6 && named && children.length === 1 && !own.length) {
+      collect(path.join(dir, children[0].name), label, depth + 1);
+      return;
     }
     const found = { video: [], audio: [] };
     walk(dir, 0, found);
-    addSource(ent.name, dir, found);
-  }
+    addSource(label, dir, found);
+  };
+  for (const ent of entries) collect(path.join(root, ent.name), ent.name, 0);
 
   // Media sitting directly in the root folder becomes its own source.
   const loose = { video: [], audio: [] };

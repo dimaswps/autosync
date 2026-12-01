@@ -93,6 +93,18 @@
     try { localStorage.setItem('autosync.settings', JSON.stringify(out)); } catch (e) { /* ignore */ }
   }
 
+  // Camera audio choice per camera folder name, remembered between scans.
+  // Default on: camera audio is often a talent mic.
+  function camAudioMap() {
+    try { return JSON.parse(localStorage.getItem('autosync.camAudio') || '{}'); } catch (e) { return {}; }
+  }
+  function camAudioFor(label) { return camAudioMap()[label] || 'on'; }
+  function rememberCamAudio(label, mode) {
+    var m = camAudioMap();
+    m[label] = mode;
+    try { localStorage.setItem('autosync.camAudio', JSON.stringify(m)); } catch (e) { /* ignore */ }
+  }
+
   // --- Folder scan --------------------------------------------------------
 
   function pickFolder() {
@@ -109,7 +121,7 @@
     try { scanned = engine.scanFolder(folder); } catch (e) { showError('Gagal membaca folder: ' + e.message); return; }
     state.folder = folder;
     state.sources = scanned.sources.map(function (s) {
-      return { key: s.key, label: s.label, kind: s.kind, files: s.files, ignored: s.ignored.length, cameraAudio: 'muted' };
+      return { key: s.key, label: s.label, kind: s.kind, files: s.files, ignored: s.ignored.length, cameraAudio: camAudioFor(s.label) };
     });
     state.master = scanned.master;
     $('folderPath').textContent = folder;
@@ -221,12 +233,12 @@
     if (field === 'label') src.label = e.target.value.trim() || src.label;
     else if (field === 'kind') { src.kind = e.target.value; renderSources(); }
     else if (field === 'master') { state.master = src.key; renderSources(); }
-    else if (field === 'cameraAudio') src.cameraAudio = e.target.value;
+    else if (field === 'cameraAudio') { src.cameraAudio = e.target.value; rememberCamAudio(src.label, src.cameraAudio); }
   });
 
   $('addSource').addEventListener('click', function () {
     var n = state.sources.filter(function (s) { return s.kind === 'camera'; }).length;
-    state.sources.push({ key: 'manual-' + (++keySeq), label: 'Kamera ' + (n + 1), kind: 'camera', files: [], cameraAudio: 'muted' });
+    state.sources.push({ key: 'manual-' + (++keySeq), label: 'Kamera ' + (n + 1), kind: 'camera', files: [], cameraAudio: 'on' });
     renderSources();
   });
 
@@ -296,7 +308,9 @@
       .then(function (plan) {
         var xml = engine.buildFcp7Xml(plan, { stereoTracks: $('stereoTracks').checked });
         return outputFolder(fs, path, os).then(function (dir) {
-          var stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+          // Local time, so the name matches the clock on the editor's computer.
+          var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+          var stamp = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + '.' + z(d.getMinutes()) + '.' + z(d.getSeconds());
           var file = path.join(dir, seqName.replace(/[\\/:*?"<>|]/g, '_') + ' ' + stamp + '.xml');
           fs.writeFileSync(file, xml);
           fs.writeFileSync(file.replace(/\.xml$/, '.json'), JSON.stringify(plan, null, 2));

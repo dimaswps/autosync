@@ -66,7 +66,8 @@ async function probe(tools, file) {
   ]));
   const streams = json.streams || [];
   const v = streams.find((s) => s.codec_type === 'video' && !(s.disposition && s.disposition.attached_pic));
-  const a = streams.find((s) => s.codec_type === 'audio');
+  const audio = streams.filter((s) => s.codec_type === 'audio');
+  const a = audio[0];
   const tags = Object.assign({}, (json.format && json.format.tags) || {}, (v && v.tags) || {});
   const duration = Number((json.format && json.format.duration) || (v && v.duration) || (a && a.duration) || 0);
   const created = tags.creation_time || tags['com.apple.quicktime.creationdate'] || null;
@@ -79,20 +80,48 @@ async function probe(tools, file) {
     fps: v ? (parseRate(v.r_frame_rate) || parseRate(v.avg_frame_rate)) : null,
     width: v ? v.width : null,
     height: v ? v.height : null,
-    channels: a ? a.channels : 0,
+    // Total channels over all audio streams. Pro cameras often record each
+    // input as its own mono stream (Sony: 4 streams of 1 channel).
+    channels: audio.reduce((n, s) => n + (s.channels || 0), 0),
+    streamChannels: audio.map((s) => s.channels || 0),
     sampleRate: a ? Number(a.sample_rate) : 0,
     createdAt: created ? Date.parse(created) || null : null,
     fileMtime: fs.statSync(file).mtimeMs,
   };
 }
 
+// Peak level (dB) of every channel, numbered across streams in order, over
+// the first `seconds` of the file. Used to leave silent camera inputs out.
+async function channelPeaks(tools, file, streamChannels, seconds) {
+  const peaks = [];
+  for (let i = 0; i < streamChannels.length; i++) {
+    let out = '';
+    try {
+      out = await new Promise((resolve, reject) => {
+        const p = spawn(tools.ffmpeg, ['-v', 'info', '-nostdin', '-t', String(seconds || 300), '-i', file,
+          '-map', `0:a:${i}`, '-af', 'astats=metadata=0', '-f', 'null', '-'], { windowsHide: true });
+        let err = '';
+        p.stderr.on('data', (c) => { err += c; });
+        p.on('error', reject);
+        p.on('close', () => resolve(err));
+      });
+    } catch (e) { /* treat as unknown */ }
+    const perChannel = [];
+    const re = /Channel: (\d+)[\s\S]*?Peak level dB: (-?inf|-?[\d.]+)/g;
+    let m;
+    while ((m = re.exec(out))) perChannel[Number(m[1]) - 1] = /inf/.test(m[2]) ? -Infinity : Number(m[2]);
+    for (let c = 0; c < streamChannels[i]; c++) peaks.push(perChannel[c] == null ? null : perChannel[c]);
+  }
+  return peaks;
+}
+
 // Decode audio to mono 8 kHz and reduce to a log-energy envelope (dB) at
 // FEATURE_RATE. The band-pass keeps the speech range so that camera mics and
 // the recorder, which differ mostly at the extremes, look alike.
-function decodeEnvelope(tools, file, onProgress, durationHint) {
+function decodeEnvelope(tools, file, onProgress, durationHint, stream) {
   return new Promise((resolve, reject) => {
     const args = [
-      '-v', 'error', '-nostdin', '-i', file, '-vn', '-sn', '-dn',
+      '-v', 'error', '-nostdin', '-i', file, '-map', `0:a:${stream || 0}`,
       '-af', 'highpass=f=150,lowpass=f=3800',
       '-ac', '1', '-ar', String(DECODE_RATE), '-f', 'f32le', 'pipe:1',
     ];
@@ -140,4 +169,4 @@ function decodeEnvelope(tools, file, onProgress, durationHint) {
   });
 }
 
-module.exports = { locateTools, probe, decodeEnvelope, FEATURE_RATE, DECODE_RATE };
+module.exports = { locateTools, probe, decodeEnvelope, channelPeaks, FEATURE_RATE, DECODE_RATE };

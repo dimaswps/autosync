@@ -163,9 +163,13 @@ function fitTiming(files, comps, edges, pos, fps, opts) {
       if (!x) break;
       const pOf = (i) => (i === ref ? 0 : x[pIdx.get(i)]);
       const rOf = (i) => (rIdx.has(i) ? x[rIdx.get(i)] / 1000 : 0);
-      // Second pass: drop rates too small to matter (under a quarter frame
-      // over the whole clip), so noise never becomes fake drift.
-      const keep = new Set([...rateFree].filter((i) => Math.abs(rOf(i) * files[i].info.duration) >= 0.25 / fps));
+      // Second pass: drop rates too small to matter (under one frame over
+      // the whole clip) or implausible for a real clock (over 200 ppm), so
+      // measurement noise never cuts a clip into pieces.
+      const keep = new Set([...rateFree].filter((i) => {
+        const r = Math.abs(rOf(i));
+        return r * files[i].info.duration >= 1 / fps && r <= 200e-6;
+      }));
       if (pass === 0 && keep.size !== rateFree.size) { rateFree = keep; continue; }
       // Keep the group where the tree put it; only relative timing changes.
       const shift = pos[ref];

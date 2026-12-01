@@ -31,14 +31,14 @@ function pathUrl(p) {
 const rateXml = (r) => `<rate><timebase>${r.timebase}</timebase><ntsc>${r.ntsc ? 'TRUE' : 'FALSE'}</ntsc></rate>`;
 
 /**
- * options.cameraAudio: default for cameras: 'muted' (kept but disabled) |
- *   'on' | 'off'. A source's own `cameraAudio` wins, so a camera fed by a
+ * options.cameraAudio: default for cameras: 'on' (default) | 'muted' (kept
+ *   but disabled) | 'off'. A source's own `cameraAudio` wins, so a camera fed by a
  *   wireless lav can stay on while the others are muted.
  * options.stereoTracks: true (default) puts 2-channel sources on one stereo
  *   track; false splits every channel onto its own mono track.
  */
 function buildFcp7Xml(plan, options) {
-  const o = Object.assign({ cameraAudio: 'muted', stereoTracks: true }, options);
+  const o = Object.assign({ cameraAudio: 'on', stereoTracks: true }, options);
   const seqRate = rateOf(plan.sequence.fps || 25);
   const fr = (sec) => Math.round(sec * seqRate.exact);
   const files = plan.files;
@@ -57,6 +57,13 @@ function buildFcp7Xml(plan, options) {
       }));
       // Pieces of one clip continue the source without gaps; a piece is
       // stretched by a frame if rounding would leave a hole before the next.
+      // Drift pieces that round to the same frame offset are one clip.
+      for (let j = rows.length - 1; j > 0; j--) {
+        if (rows[j].start - rows[j - 1].start === rows[j].in - rows[j - 1].in) {
+          rows[j - 1].end = rows[j].end;
+          rows.splice(j, 1);
+        }
+      }
       rows.forEach((row, j) => {
         const next = rows[j + 1];
         row.len = next ? Math.max(next.in - row.in, next.start - row.start) : row.end - row.in;
@@ -89,33 +96,39 @@ function buildFcp7Xml(plan, options) {
   const usedFiles = new Set(usable.map((p) => p.f));
   const videoTracks = sources.filter((s) => s.kind === 'camera').map((s) => ({ key: s.key, clips: [] }));
   const audioGroups = [];
+  // Channels of a file that go on the timeline: the live inputs found for
+  // multi-stream cameras, otherwise all of them.
+  const chansOf = (f) => f.activeChannels || Array.from({ length: f.channels || 0 }, (_, i) => i + 1);
+  const isStereoPair = (f) => (f.streamChannels || [f.channels]).length === 1 && f.channels === 2;
   const groupFor = (device, lane) => {
     const members = files.filter((f) => f.device === device && (f.lane || '') === lane && usedFiles.has(f));
-    const ch = Math.max(0, ...members.map((f) => f.channels || 0));
-    if (!ch) return;
-    // Premiere (like FCP7) keeps a stereo clip as a pair of tracks, one per
-    // channel, marked as the two "exploded" halves of one stereo track.
-    // Writing stereo any other way makes Premiere drop the audio on import.
+    if (!members.length) return;
+    // Premiere keeps a stereo clip as a pair of tracks (one per channel)
+    // marked as the two "exploded" halves; a mono clip gets one track. Every
+    // sequence track is of type "Stereo", exactly as Premiere writes it.
     const tracks = [];
-    if (o.stereoTracks && ch === 2) {
-      tracks.push({ type: 'Stereo', channels: [1], exploded: 0, total: 2, out: 1, clips: [] });
-      tracks.push({ type: 'Stereo', channels: [2], exploded: 1, total: 2, out: 2, clips: [] });
+    if (o.stereoTracks && members.every(isStereoPair)) {
+      tracks.push({ channel: 1, stereo: true, exploded: 0, total: 2, out: 1, clips: [] });
+      tracks.push({ channel: 2, stereo: true, exploded: 1, total: 2, out: 2, clips: [] });
     } else {
-      for (let c = 1; c <= ch; c++) tracks.push({ type: 'Mono', channels: [c], exploded: 0, total: 1, out: 1, clips: [] });
+      const chans = [...new Set(members.flatMap(chansOf))].sort((a, b) => a - b);
+      for (const c of chans) tracks.push({ channel: c, stereo: false, exploded: 0, total: 1, out: 1, clips: [] });
     }
-    audioGroups.push({ device, lane, tracks });
+    if (tracks.length) audioGroups.push({ device, lane, tracks });
   };
   const lanesOf = (device) => {
     const lanes = [...new Set(files.filter((f) => f.device === device).map((f) => f.lane || ''))];
     const rank = (l) => (l === '' || /^(LR|MIX|ML|MR|MS)$/.test(l) ? 0 : 1);
     return lanes.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, { numeric: true }));
   };
-  for (const s of sources) if (s.kind === 'audio') for (const lane of lanesOf(s.key)) groupFor(s.key, lane);
   const camAudioMode = (key) => {
     const src = sources.find((s) => s.key === key);
     return (src && src.cameraAudio) || o.cameraAudio;
   };
+  // Same order an editor uses: camera audio first (master first), then the
+  // recorders.
   for (const s of sources) if (s.kind === 'camera' && camAudioMode(s.key) !== 'off') groupFor(s.key, '');
+  for (const s of sources) if (s.kind === 'audio') for (const lane of lanesOf(s.key)) groupFor(s.key, lane);
   const audioTracks = audioGroups.flatMap((g) => g.tracks);
 
   let clipSeq = 0;
@@ -137,8 +150,10 @@ function buildFcp7Xml(plan, options) {
     if (f.hasVideo) {
       mediaXml += `<video><samplecharacteristics>${rateXml(fRate)}<width>${f.width}</width><height>${f.height}</height><anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></video>`;
     }
-    if (f.channels) {
-      mediaXml += `<audio><samplecharacteristics><depth>16</depth><samplerate>${f.sampleRate || 48000}</samplerate></samplecharacteristics><channelcount>${f.channels}</channelcount></audio>`;
+    // One <audio> per stream, as Premiere writes it.
+    for (const n of f.streamChannels || (f.channels ? [f.channels] : [])) {
+      mediaXml += `<audio><samplecharacteristics><depth>16</depth><samplerate>${f.sampleRate || 48000}</samplerate></samplecharacteristics><channelcount>${n}</channelcount>` +
+        (n === 1 ? '<audiochannel><sourcechannel>1</sourcechannel></audiochannel>' : '') + '</audio>';
     }
     return `<file id="${id}"><name>${esc(f.name)}</name><pathurl>${esc(pathUrl(f.path))}</pathurl>${rateXml(fRate)}<duration>${dur}</duration><media>${mediaXml}</media></file>`;
   };
@@ -155,10 +170,11 @@ function buildFcp7Xml(plan, options) {
     }
     const g = audioGroups.find((x) => x.device === p.f.device && x.lane === (p.f.lane || ''));
     if (g) {
+      const have = new Set(chansOf(p.f));
       for (const t of g.tracks) {
-        if (t.channels[0] > (p.f.channels || 0)) continue;
+        if (!have.has(t.channel)) continue;
         const enabled = p.f.kind === 'audio' || camAudioMode(p.f.device) === 'on';
-        const c = { id: `clipitem-${++clipSeq}`, p, kind: 'audio', label, track: t, channel: t.channels[0], enabled };
+        const c = { id: `clipitem-${++clipSeq}`, p, kind: 'audio', label, track: t, channel: t.channel, enabled };
         t.clips.push(c);
         parts.push(c);
       }
@@ -180,7 +196,7 @@ function buildFcp7Xml(plan, options) {
       : '';
     const enabled = c.kind === 'video' ? true : c.enabled;
     const durFrames = Math.floor(f.duration * seqRate.exact);
-    const chanType = c.kind === 'audio' ? ` premiereChannelType="${c.track.type === 'Stereo' ? 'stereo' : 'mono'}"` : '';
+    const chanType = c.kind === 'audio' ? ` premiereChannelType="${c.track.stereo ? 'stereo' : 'mono'}"` : '';
     if (!fileIds.has(f.path)) fileIds.set(f.path, `file-${fileIds.size + 1}`);
     return `<clipitem id="${c.id}"${chanType}><masterclipid>master${fileIds.get(f.path)}</masterclipid><name>${esc(f.name)}</name><enabled>${enabled ? 'TRUE' : 'FALSE'}</enabled>` +
       `<duration>${durFrames}</duration>${rateXml(seqRate)}` +
@@ -198,7 +214,7 @@ function buildFcp7Xml(plan, options) {
 
   const vXml = videoTracks.map((t) => `<track>${t.clips.map(clipXml).join('')}<enabled>TRUE</enabled><locked>FALSE</locked></track>`).join('');
   const aXml = audioTracks.map((t) => {
-    const attr = ` currentExplodedTrackIndex="${t.exploded}" totalExplodedTrackCount="${t.total}" premiereTrackType="${t.type}"`;
+    const attr = ` currentExplodedTrackIndex="${t.exploded}" totalExplodedTrackCount="${t.total}" premiereTrackType="Stereo"`;
     return `<track${attr}>${t.clips.map(clipXml).join('')}<enabled>TRUE</enabled><locked>FALSE</locked><outputchannelindex>${t.out}</outputchannelindex></track>`;
   }).join('');
   const outputs = '<outputs>' + [1, 2].map((i) => `<group><index>${i}</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>${i}</index></channel></group>`).join('') + '</outputs>';

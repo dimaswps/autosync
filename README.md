@@ -18,13 +18,13 @@ Sync otomatis multicam untuk Premiere Pro (DaVinci Resolve menyusul). Cukup pili
 3. Cek hasil deteksinya:
    - jenis tiap sumber (Kamera, Recorder audio, atau Abaikan);
    - kamera mana yang **Master** (master jadi V1 dan menentukan urutan segmen);
-   - **Audio kamera** per kamera. Pilih *aktif* untuk kamera yang menerima lav/mic orang, dan *mati* kalau audionya hanya cadangan.
+   - **Audio kamera** per kamera. Defaultnya *aktif*, dan pilihanmu diingat per nama folder. Untuk kamera yang merekam beberapa stream (misalnya Sony 4 channel), hanya channel yang berisi suara yang dimasukkan.
 4. Klik **Sync & buat timeline**. Sequence baru langsung terbuka, dan tab **Hasil** menampilkan ringkasannya.
 
 Aturan deteksi:
 
 - Setiap subfolder langsung dari folder yang dipilih dianggap satu alat.
-- Folder seperti `Audio/` yang berisi beberapa subfolder bernama (misalnya `Zoom F6`, `DJI P7`) dipecah jadi beberapa alat.
+- Folder yang berisi beberapa subfolder bernama dipecah jadi beberapa alat, di kedalaman berapa pun. Contohnya `AUDIO/` berisi `CLIP ON` dan `DJI`, atau `DJI/` berisi satu folder per talent (`SALMAN`, `BUDI`, dan seterusnya).
 - Folder kartu, hari, atau take (`PRIVATE`, `DCIM`, `Card 1`, `Day 2`, `251201_001`, `ZOOM0001`) tetap dihitung satu alat.
 - Proxy, thumbnail, dan file sidecar (`.XML`, `.THM`, `.LRF`) dilewati.
 
