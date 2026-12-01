@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoSync</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <h1>AutoSync</h1>
+          <p class="sub">Sync multicam · v<span id="appVersion">0.3.0</span></p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="toggleSettings" class="icon-btn" type="button" aria-label="Pengaturan" aria-expanded="false" aria-controls="settings">
+          <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.8 7.8 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.8 7.8 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.8 7.8 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.8 7.8 0 0 0 2.6-1.5l2.4 1 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="toggleTheme" class="icon-btn" type="button" aria-label="Ganti tema terang/gelap">
+          <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="updateBanner" class="card update" hidden>
+      <div class="update-head">
+        <span class="update-badge">Baru</span>
+        <strong id="updateTitle">Update tersedia</strong>
+      </div>
+      <ul id="updateNotes" class="update-notes"></ul>
+      <p id="updateStatus" class="update-status" aria-live="polite" hidden></p>
+      <div class="actions" id="updateActions">
+        <button id="updateNow" class="chip accent" type="button">Update sekarang</button>
+        <button id="updateLater" class="chip" type="button">Nanti</button>
+      </div>
+    </section>
+
+    <section id="settings" class="card settings" hidden>
+      <label>Nama sequence <input id="seqName" type="text" value="AutoSync"></label>
+      <label>Jeda antar segmen (detik) <input id="gapSec" type="number" min="0" step="1" value="3"></label>
+      <label class="check"><input id="stereoTracks" type="checkbox" checked> Audio stereo di satu track</label>
+      <label class="check"><input id="showScores" type="checkbox"> Tampilkan skor kecocokan di hasil</label>
+      <label>Folder ffmpeg (kosongkan untuk otomatis) <input id="ffmpegDir" type="text" placeholder="/opt/homebrew/bin"></label>
+      <div class="version-row">
+        <span>Versi <strong id="settingsVersion">0.3.0</strong></span>
+        <button id="checkUpdate" class="chip" type="button">Cek update</button>
+      </div>
+      <p id="checkResult" class="hint" hidden></p>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button id="tabSources" role="tab" aria-selected="true" aria-controls="panelSources" type="button">
+        <svg viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z" fill="currentColor"/></svg>
+        Sumber
+      </button>
+      <button id="tabResult" role="tab" aria-selected="false" aria-controls="panelResult" type="button" disabled>
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        Hasil
+      </button>
+    </div>
+
+    <main>
+      <section id="panelSources" role="tabpanel" class="panel">
+        <button id="pickFolder" class="field" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span id="folderPath">Pilih folder footage…</span>
+        </button>
+        <ul id="notes" class="notes" hidden></ul>
+        <div id="sources" class="sources"></div>
+        <p id="emptyHint" class="empty">Pilih folder yang berisi folder tiap kamera dan recorder (misalnya Master, Side A, Side B, Audio). AutoSync akan mengenali isinya sendiri.</p>
+        <button id="addSource" class="ghost" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          Tambah sumber manual
+        </button>
+      </section>
+
+      <section id="panelResult" role="tabpanel" class="panel" hidden>
+        <div id="result" class="result"></div>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <div id="error" class="error" role="alert" hidden></div>
+      <div id="progress" class="progress" hidden>
+        <div class="bar"><div id="barFill"></div></div>
+        <p id="status" class="status" aria-live="polite"></p>
+      </div>
+      <button id="run" class="primary" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/></svg>
+        Sync &amp; buat timeline
+      </button>
+    </footer>
+  </div>
+
+  <script src="panel.js"></script>
+</body>
+</html>
