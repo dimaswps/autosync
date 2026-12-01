@@ -119,7 +119,19 @@ function manifestBody(file) {
  * Downloads, verifies and installs `latest` into extRoot.
  * @returns {Promise<{ version: string, restartNeeded: boolean }>}
  */
+// Only ever replace files in a folder that is an installed AutoSync panel.
+// A wrong path (a bug, an odd host setup) then fails safely instead of
+// deleting someone's files.
+function assertPanelFolder(extRoot) {
+  let xml = '';
+  try { xml = fs.readFileSync(path.join(extRoot, 'CSXS', 'manifest.xml'), 'utf8'); } catch (e) { /* missing */ }
+  if (!/ExtensionBundleId="com\.autosync\.panel"/.test(xml) || !fs.existsSync(path.join(extRoot, 'core', 'update.js'))) {
+    throw new Error('Folder panel AutoSync tidak dikenali, update dibatalkan tanpa mengubah apa pun.');
+  }
+}
+
 async function applyUpdate(extRoot, latest, onProgress, opts) {
+  assertPanelFolder(extRoot);
   const base = (opts && opts.base) || UPDATE_BASE;
   const say = (msg, p) => onProgress && onProgress(msg, p);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'autosync-update-'));

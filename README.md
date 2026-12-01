@@ -43,6 +43,15 @@ Aturan deteksi:
 - **Drift jam** (kamera/recorder sedikit lebih cepat atau lambat) diukur dan dikoreksi otomatis. Klip panjang dipotong jadi beberapa bagian supaya tetap sync sampai akhir.
 - Skor kecocokan (persentase) disembunyikan. Nyalakan di **Pengaturan → Tampilkan skor kecocokan** kalau ingin melihatnya.
 
+## Keamanan footage
+
+AutoSync **hanya membaca** footage. Footage tidak pernah diubah, dipindah, diganti nama, atau dihapus.
+
+- **ffmpeg/ffprobe** hanya membaca audio dari file asli. Hasilnya dialirkan langsung ke memori, tidak ditulis ke disk.
+- **Di Premiere**, panel hanya mengimpor file XML timeline (sama seperti File → Import), lalu membuka sequence-nya. Tidak ada relink, hapus, atau pindah file. Seperti impor biasa, Premiere bisa membuat file cache audio (`.cfa`/`.pek`) di folder Media Cache-nya.
+- **File yang ditulis AutoSync** hanya dua: XML timeline dan laporan JSON. Keduanya ditaruh di folder `AutoSync/` di sebelah project Premiere, atau di `Documents/AutoSync` kalau project belum disimpan atau berada di dalam folder footage. Folder footage tidak pernah ditulisi.
+- **Installer, uninstaller, dan updater** hanya menyentuh folder panel AutoSync di folder extension Adobe. Updater juga menolak berjalan kalau folder itu bukan panel AutoSync.
+
 ## Pasang
 
 Tutup Premiere dulu, lalu:

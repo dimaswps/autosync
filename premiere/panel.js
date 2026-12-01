@@ -242,10 +242,20 @@
     $('status').textContent = message;
   }
 
+  // Where the XML and report go: next to the Premiere project, or else
+  // Documents/AutoSync. Never inside the footage folder: AutoSync only ever
+  // reads footage, and keeps its own files out of that tree entirely.
   function outputFolder(fs, path, os) {
     return evalHost('autosync_projectFolder()').then(function (dir) {
-      var base = dir && dir.indexOf('ERR') !== 0 && dir !== 'undefined' ? dir : (state.folder || os.tmpdir());
-      var out = path.join(base, 'AutoSync');
+      var project = dir && dir.indexOf('ERR') !== 0 && dir !== 'undefined' ? dir : '';
+      var inside = function (child, parent) {
+        if (!child || !parent) return false;
+        var rel = path.relative(path.resolve(parent), path.resolve(child));
+        return rel === '' || (rel.indexOf('..') !== 0 && !path.isAbsolute(rel));
+      };
+      var out = project && !inside(project, state.folder)
+        ? path.join(project, 'AutoSync')
+        : path.join(os.homedir(), 'Documents', 'AutoSync');
       if (!fs.existsSync(out)) fs.mkdirSync(out, { recursive: true });
       return out;
     });
