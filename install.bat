@@ -75,27 +75,56 @@ if defined FFOK (
   goto :done
 )
 
-echo        ffmpeg belum ada. Mengunduh ffmpeg (sekitar 120 MB^)...
+set "FFZIP=%TEMP%\autosync-ffmpeg.zip"
+set "FFDIR=%TEMP%\autosync-ffmpeg"
+echo        ffmpeg belum ada, jadi diunduh sekarang (sekitar 120 MB).
+echo        Lamanya tergantung internet, biasanya 1-5 menit. Progresnya terlihat di bawah.
 echo        Sumber: %FFZIP_URL%
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
-  "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;" ^
-  "$zip=Join-Path $env:TEMP 'autosync-ffmpeg.zip'; $dir=Join-Path $env:TEMP 'autosync-ffmpeg';" ^
-  "Invoke-WebRequest -UseBasicParsing -Uri '%FFZIP_URL%' -OutFile $zip;" ^
-  "if (Test-Path $dir) { Remove-Item $dir -Recurse -Force };" ^
-  "Expand-Archive -Path $zip -DestinationPath $dir -Force;" ^
-  "$exe=Get-ChildItem $dir -Recurse -Filter ffmpeg.exe | Select-Object -First 1;" ^
-  "$bin=Join-Path '%DEST%' 'bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null;" ^
-  "Copy-Item $exe.FullName $bin; Copy-Item (Join-Path $exe.DirectoryName 'ffprobe.exe') $bin;" ^
-  "Remove-Item $zip -Force; Remove-Item $dir -Recurse -Force"
-if errorlevel 1 (
-  echo.
-  echo  [!] ffmpeg gagal diunduh. Cek koneksi internet lalu jalankan install.bat lagi,
-  echo      atau pasang manual lewat CMD:  winget install ffmpeg
-  echo      Panel tetap terpasang, tapi sync butuh ffmpeg.
-  goto :end
-)
+echo.
+if exist "%FFZIP%" del /f /q "%FFZIP%"
+
+rem curl ships with Windows 10/11 and shows a progress bar; PowerShell is the fallback.
+where curl >nul 2>&1
+if errorlevel 1 goto :dl_powershell
+curl.exe -L --fail --retry 3 --progress-bar -o "%FFZIP%" "%FFZIP_URL%"
+if errorlevel 1 goto :ffmpegfail
+goto :dl_done
+
+:dl_powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%FFZIP_URL%' -OutFile '%FFZIP%'"
+if errorlevel 1 goto :ffmpegfail
+
+:dl_done
+echo.
+echo        Mengekstrak ffmpeg...
+if exist "%FFDIR%" rmdir /s /q "%FFDIR%"
+mkdir "%FFDIR%"
+rem tar (built into Windows 10/11) is much faster than Expand-Archive.
+tar -xf "%FFZIP%" -C "%FFDIR%" >nul 2>&1
+if errorlevel 1 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%FFZIP%' -DestinationPath '%FFDIR%' -Force"
+
+set "FFBIN="
+for /r "%FFDIR%" %%F in (ffmpeg.exe) do if exist "%%F" set "FFBIN=%%~dpF"
+if not defined FFBIN goto :ffmpegfail
+if not exist "%FFBIN%ffprobe.exe" goto :ffmpegfail
+
+echo        Menyalin ffmpeg ke folder panel...
+mkdir "%DEST%\bin" >nul 2>&1
+copy /y "%FFBIN%ffmpeg.exe" "%DEST%\bin\" >nul
+copy /y "%FFBIN%ffprobe.exe" "%DEST%\bin\" >nul
+if not exist "%DEST%\bin\ffprobe.exe" goto :ffmpegfail
+del /f /q "%FFZIP%" >nul 2>&1
+rmdir /s /q "%FFDIR%" >nul 2>&1
 echo        OK  -^> %DEST%\bin
+goto :done
+
+:ffmpegfail
+echo.
+echo  [!] ffmpeg gagal diunduh atau diekstrak. Cek koneksi internet lalu jalankan
+echo      install.bat lagi, atau pasang manual lewat CMD:  winget install ffmpeg
+echo      Panel tetap terpasang, tapi sync butuh ffmpeg.
+del /f /q "%FFZIP%" >nul 2>&1
+goto :end
 
 :done
 echo.

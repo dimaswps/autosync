@@ -83,13 +83,14 @@ download_ffmpeg() {
   for tool in ffmpeg ffprobe; do
     url="$(printf '%s' "$page" | grep -o "/download/macos/$arch/[^\"]*/$tool.zip\"" | head -1 | tr -d '"')"
     [ -n "$url" ] || return 1
-    echo "        mengunduh $tool ($arch)..."
-    curl -fsSL --max-time 600 -o "$tmp/$tool.zip" "$FF_PAGE$url" || return 1
+    echo "        mengunduh $tool ($arch):"
+    curl -fL --retry 3 --max-time 900 --progress-bar -o "$tmp/$tool.zip" "$FF_PAGE$url" || return 1
     sum="$(curl -fsSL --max-time 30 "$FF_PAGE$url.sha256" | grep -o -E '[0-9a-f]{64}' | head -1)"
     if [ -n "$sum" ] && [ "$(shasum -a 256 "$tmp/$tool.zip" | cut -d' ' -f1)" != "$sum" ]; then
       echo "        [X] Checksum $tool tidak cocok, file dibuang."
       return 1
     fi
+    echo "        mengekstrak $tool..."
     unzip -o -q "$tmp/$tool.zip" -d "$tmp/$tool" || return 1
     find "$tmp/$tool" -type f -name "$tool" -exec cp {} "$DEST/bin/$tool" \;
     chmod +x "$DEST/bin/$tool"
@@ -102,10 +103,11 @@ download_ffmpeg() {
 if have_ffmpeg && [ -z "$AUTOSYNC_FORCE_FFMPEG" ]; then
   echo "        ffmpeg sudah ada."
 elif command -v brew >/dev/null 2>&1 && [ -z "$AUTOSYNC_FORCE_FFMPEG" ]; then
-  echo "        ffmpeg belum ada. Memasang lewat Homebrew (bisa beberapa menit)..."
+  echo "        ffmpeg belum ada. Memasang lewat Homebrew (bisa beberapa menit, progres terlihat di bawah)..."
   if brew install ffmpeg; then echo "        OK"; else echo "  [!] Homebrew gagal memasang ffmpeg."; FFFAIL=1; fi
 else
-  echo "        ffmpeg belum ada. Mengunduh dari $FF_PAGE ..."
+  echo "        ffmpeg belum ada, jadi diunduh sekarang (biasanya 1-5 menit)."
+  echo "        Sumber: $FF_PAGE"
   if download_ffmpeg; then echo "        OK  ->  $DEST/bin"; else rm -rf "$DEST/bin"; FFFAIL=1; fi
 fi
 
