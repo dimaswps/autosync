@@ -1,10 +1,10 @@
 {
-  "version": "0.3.7",
-  "date": "2026-12-01",
-  "file": "AutoSync-0.3.7.zip",
-  "sha256": "d1811462eced09329b69251d8126fb2e4ae3d4a0a75f86e6d558dc32b9c9fea9",
+  "version": "0.3.8",
+  "date": "2026-12-02",
+  "file": "AutoSync-0.3.8.zip",
+  "sha256": "4b0fbd647387d5df0e2a348d0f690a8f3177f8abd830b6ef08fee145f8315adb",
   "notes": [
-    "Perbaikan: footage Sony landscape tidak lagi dibuat sequence vertikal",
-    "Klip tidak dipotong untuk drift kecil (di bawah 2 frame)"
+    "Installer menampilkan progress saat mengunduh ffmpeg (Windows dan Mac)",
+    "Ekstrak ffmpeg di Windows jauh lebih cepat"
   ]
 }
